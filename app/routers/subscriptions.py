@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from fastapi import APIRouter, HTTPException, Path, status
 
-from ..models import SubscriptionRead, SubscriptionCreate
+from ..schemas import SubscriptionRead, SubscriptionCreate
 
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
 

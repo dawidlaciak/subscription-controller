@@ -1,17 +1,40 @@
 from datetime import date
 from decimal import Decimal
-from pydantic import BaseModel, Field
-from typing import Literal
+from sqlalchemy import CheckConstraint, Enum, Numeric, String
+from sqlalchemy.orm import Mapped, mapped_column
+from typing import Literal, get_args
+
+from .database import Base
+
+BillingCycle = Literal["miesięczny", "roczny"]
+Category = Literal["rozrywka", "zdrowie", "oprogramowanie", "zakupy", "edukacja"]
 
 
-class SubscriptionCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
-    price: Decimal = Field(gt=0, decimal_places=2)
-    currency: str = Field(pattern=r"^[A-Z]{3}$")
-    cycle: Literal["miesięczny", "roczny"]
-    next_payment_date: date
-    category: Literal["rozrywka", "zdrowie", "oprogramowanie", "zakupy", "edukacja"]
+class Subscription(Base):
+    __tablename__ = "subscriptions"
 
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    price: Mapped[Decimal] = mapped_column(Numeric(precision=10, scale=2))
+    currency: Mapped[str] = mapped_column(String(3))
+    cycle: Mapped[BillingCycle] = mapped_column(
+        Enum(
+            *get_args(BillingCycle),
+            name="billing_cycle_enum",
+            native_enum=False,
+            create_constraint=True,
+        )
+    )
+    next_payment_date: Mapped[date] = mapped_column()
+    category: Mapped[Category] = mapped_column(
+        Enum(
+            *get_args(Category),
+            name="category_enum",
+            native_enum=False,
+            create_constraint=True,
+        )
+    )
 
-class SubscriptionRead(SubscriptionCreate):
-    id: int = Field(gt=0)
+    __table_args__ = (
+        CheckConstraint("length(currency) = 3", name="check_currency_length"),
+    )
