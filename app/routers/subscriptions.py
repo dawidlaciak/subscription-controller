@@ -1,23 +1,10 @@
 from datetime import date
 from decimal import Decimal
 from fastapi import APIRouter, HTTPException, Path, status
-from pydantic import BaseModel, Field
-from typing import Literal
 
-router = APIRouter()
+from ..models import SubscriptionRead, SubscriptionCreate
 
-
-class SubscriptionCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
-    price: Decimal = Field(gt=0, decimal_places=2)
-    currency: str = Field(pattern=r"^[A-Z]{3}$")
-    cycle: Literal["miesięczny", "roczny"]
-    next_payment_date: date
-    category: Literal["rozrywka", "zdrowie", "oprogramowanie", "zakupy", "edukacja"]
-
-
-class SubscriptionRead(SubscriptionCreate):
-    id: int = Field(gt=0)
+router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
 
 
 SUBSCRIPTIONS: list[SubscriptionRead] = [
@@ -42,8 +29,11 @@ SUBSCRIPTIONS: list[SubscriptionRead] = [
 ]
 
 
+SUBSCRIPTIONS_INDEX = 3
+
+
 @router.get(
-    "/subscriptions",
+    "",
     response_model=list[SubscriptionRead],
     status_code=status.HTTP_200_OK,
 )
@@ -52,19 +42,26 @@ def read_all_subscriptions():
 
 
 @router.post(
-    "/subscriptions/add",
-    response_model=SubscriptionCreate,
+    "",
+    response_model=SubscriptionRead,
     status_code=status.HTTP_201_CREATED,
 )
-def create_subscription(request_subscription: SubscriptionRead):
-    new_subscription = SubscriptionRead(**request_subscription.model_dump())
+def create_subscription(request_subscription: SubscriptionCreate):
+    global SUBSCRIPTIONS_INDEX
+
+    new_subscription = SubscriptionRead(
+        id=SUBSCRIPTIONS_INDEX,
+        **request_subscription.model_dump(),
+    )
 
     SUBSCRIPTIONS.append(new_subscription)
-    return request_subscription
+    SUBSCRIPTIONS_INDEX += 1
+
+    return new_subscription
 
 
 @router.get(
-    "/subscriptions/{subscription_id}",
+    "/{subscription_id}",
     response_model=SubscriptionRead,
     status_code=status.HTTP_200_OK,
 )
@@ -79,7 +76,7 @@ def read_subscription(subscription_id: int = Path(gt=0)):
 
 
 @router.put(
-    "/subscriptions/{subscription_id}",
+    "/{subscription_id}",
     response_model=SubscriptionRead,
     status_code=status.HTTP_200_OK,
 )
@@ -102,9 +99,7 @@ def edit_subscription(
     )
 
 
-@router.delete(
-    "/subscription/{subscription_id}", status_code=status.HTTP_204_NO_CONTENT
-)
+@router.delete("/{subscription_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_subscription(subscription_id: int = Path(gt=0)):
     for index, subscription in enumerate(SUBSCRIPTIONS):
         if subscription.id == subscription_id:
