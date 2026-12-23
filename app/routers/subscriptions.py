@@ -1,39 +1,13 @@
-from datetime import date
-from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, Path, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import Subscription
 from ..schemas import SubscriptionRead, SubscriptionCreate
+from ..utils import raise_not_found_error
 
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
-
-
-SUBSCRIPTIONS: list[SubscriptionRead] = [
-    SubscriptionRead(
-        id=1,
-        name="Netflix",
-        price=Decimal("55.00"),
-        currency="PLN",
-        cycle="miesięczny",
-        next_payment_date=date(2027, 1, 1),
-        category="rozrywka",
-    ),
-    SubscriptionRead(
-        id=2,
-        name="Fitatu",
-        price=Decimal("250.00"),
-        currency="PLN",
-        cycle="roczny",
-        next_payment_date=date(2027, 1, 1),
-        category="zdrowie",
-    ),
-]
-
-
-SUBSCRIPTIONS_INDEX = 3
 
 
 @router.get(
@@ -69,10 +43,8 @@ def create_subscription(
 def read_subscription(db: Session = Depends(get_db), subscription_id: int = Path(gt=0)):
     subscription = db.get(Subscription, subscription_id)
 
-    if not subscription:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found."
-        )
+    if subscription is None:
+        raise_not_found_error("Subscription")
 
     return subscription
 
@@ -91,18 +63,13 @@ def edit_subscription(
     subscription = db.get(Subscription, subscription_id)
 
     if subscription is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found."
-        )
+        raise_not_found_error("Subscription")
 
-    subscription.name = request_subscription.name
-    subscription.price = request_subscription.price
-    subscription.currency = request_subscription.currency
-    subscription.cycle = request_subscription.cycle
-    subscription.next_payment_date = request_subscription.next_payment_date
-    subscription.category = request_subscription.category
+    changed_data = request_subscription.model_dump()
 
-    db.add(subscription)
+    for field, value in changed_data.items():
+        setattr(subscription, field, value)
+
     db.commit()
     db.refresh(subscription)
 
@@ -110,13 +77,13 @@ def edit_subscription(
 
 
 @router.delete("/{subscription_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_subscription(subscription_id: int = Path(gt=0)):
-    for index, subscription in enumerate(SUBSCRIPTIONS):
-        if subscription.id == subscription_id:
-            del SUBSCRIPTIONS[index]
-            return
+def delete_subscription(
+    db: Session = Depends(get_db), subscription_id: int = Path(gt=0)
+):
+    subscription = db.get(Subscription, subscription_id)
 
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Subscription not found.",
-    )
+    if subscription is None:
+        raise_not_found_error("Subscription")
+
+    db.delete(subscription)
+    db.commit()

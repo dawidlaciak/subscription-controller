@@ -1,22 +1,38 @@
 # Subscription Controller
 
-REST API do zarządzania subskrypcjami (Netflix, Spotify, siłownia i podobne), zbudowane we FastAPI. Projekt jest rozwijany etapami: obecnie dane są przechowywane w pamięci aplikacji.
+REST API do zarządzania subskrypcjami (Netflix, Spotify, siłownia i podobne), zbudowane we FastAPI. Dane są zapisywane w bazie SQLite.
 
 ## Funkcje
 
 - Dodawanie, wyświetlanie, edycja i usuwanie subskrypcji (CRUD)
 - Walidacja danych wejściowych: nazwa, cena z maksymalnie dwoma miejscami po przecinku, trzyliterowy kod waluty (np. `PLN`), cykl płatności i kategoria
+- Dodatkowa walidacja po stronie bazy (ograniczenia `CHECK` dla waluty, cyklu i kategorii)
+- Trwałe przechowywanie danych: rekordy przetrwają restart serwera
 - Automatyczna dokumentacja API (Swagger UI)
 - Endpoint `/health` do sprawdzenia stanu aplikacji
-
-> **Uwaga:** dane są trzymane w pamięci, więc po restarcie serwera wracają do wartości początkowych.
 
 ## Stack
 
 - Python
 - FastAPI
 - Pydantic v2
+- SQLAlchemy 2.0
+- SQLite
 - Uvicorn
+
+## Struktura projektu
+
+```
+app/
+├── main.py          # aplikacja FastAPI i podpięcie routerów
+├── database.py      # silnik, sesje, klasa bazowa, zależność get_db
+├── models.py        # modele SQLAlchemy (tabele)
+├── schemas.py       # modele Pydantic (dane wejściowe i odpowiedzi API)
+├── utils.py         # funkcje pomocnicze
+└── routers/
+    └── subscriptions.py
+create_tables.py     # jednorazowy skrypt tworzący tabele
+```
 
 ## Uruchomienie
 
@@ -28,17 +44,21 @@ REST API do zarządzania subskrypcjami (Netflix, Spotify, siłownia i podobne), 
 2. Utwórz i aktywuj środowisko wirtualne:
    ```bash
    python -m venv .venv
-   .venv/Scripts/activate
+   .venv\Scripts\activate
    ```
 3. Zainstaluj zależności:
    ```bash
    pip install -r requirements.txt
    ```
-4. Uruchom serwer:
+4. Utwórz tabele w bazie (plik `database.db` powstanie w głównym katalogu):
+   ```bash
+   python create_tables.py
+   ```
+5. Uruchom serwer:
    ```bash
    uvicorn app.main:app --reload
    ```
-5. Dokumentacja API jest dostępna pod adresem: http://127.0.0.1:8000/docs
+6. Dokumentacja API jest dostępna pod adresem: http://127.0.0.1:8000/docs
 
 ## Endpointy
 
