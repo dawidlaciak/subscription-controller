@@ -1,0 +1,30 @@
+from pydantic import PostgresDsn, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    DB_USER: str
+    DB_PASSWORD: SecretStr
+    DB_HOST: str = "127.0.0.1"
+    DB_PORT: int = 5433
+    DB_NAME: str
+
+    @property
+    def db_url(self) -> str:
+        return str(
+            PostgresDsn.build(
+                scheme="postgresql+psycopg",
+                username=self.DB_USER,
+                password=self.DB_PASSWORD.get_secret_value(),
+                host=self.DB_HOST,
+                port=self.DB_PORT,
+                path=self.DB_NAME,
+            )
+        )
+
+
+settings = Settings()
