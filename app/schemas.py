@@ -1,6 +1,6 @@
 from datetime import date
 from decimal import Decimal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .models import BillingCycle, Category
 
@@ -15,4 +15,6 @@ class SubscriptionCreate(BaseModel):
 
 
 class SubscriptionRead(SubscriptionCreate):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int = Field(gt=0)

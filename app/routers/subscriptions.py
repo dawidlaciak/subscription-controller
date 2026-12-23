@@ -1,7 +1,11 @@
 from datetime import date
 from decimal import Decimal
-from fastapi import APIRouter, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from ..database import get_db
+from ..models import Subscription
 from ..schemas import SubscriptionRead, SubscriptionCreate
 
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
@@ -37,8 +41,9 @@ SUBSCRIPTIONS_INDEX = 3
     response_model=list[SubscriptionRead],
     status_code=status.HTTP_200_OK,
 )
-def read_all_subscriptions():
-    return SUBSCRIPTIONS
+def read_all_subscriptions(db: Session = Depends(get_db)):
+    subscriptions = db.scalars(select(Subscription).order_by(Subscription.id)).all()
+    return subscriptions
 
 
 @router.post(
@@ -46,17 +51,13 @@ def read_all_subscriptions():
     response_model=SubscriptionRead,
     status_code=status.HTTP_201_CREATED,
 )
-def create_subscription(request_subscription: SubscriptionCreate):
-    global SUBSCRIPTIONS_INDEX
-
-    new_subscription = SubscriptionRead(
-        id=SUBSCRIPTIONS_INDEX,
-        **request_subscription.model_dump(),
-    )
-
-    SUBSCRIPTIONS.append(new_subscription)
-    SUBSCRIPTIONS_INDEX += 1
-
+def create_subscription(
+    request_subscription: SubscriptionCreate, db: Session = Depends(get_db)
+):
+    new_subscription = Subscription(**request_subscription.model_dump())
+    db.add(new_subscription)
+    db.commit()
+    db.refresh(new_subscription)
     return new_subscription
 
 
@@ -65,14 +66,15 @@ def create_subscription(request_subscription: SubscriptionCreate):
     response_model=SubscriptionRead,
     status_code=status.HTTP_200_OK,
 )
-def read_subscription(subscription_id: int = Path(gt=0)):
-    for subscription in SUBSCRIPTIONS:
-        if subscription.id == subscription_id:
-            return subscription
+def read_subscription(db: Session = Depends(get_db), subscription_id: int = Path(gt=0)):
+    subscription = db.get(Subscription, subscription_id)
 
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found."
-    )
+    if not subscription:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found."
+        )
+
+    return subscription
 
 
 @router.put(
@@ -82,21 +84,29 @@ def read_subscription(subscription_id: int = Path(gt=0)):
 )
 def edit_subscription(
     request_subscription: SubscriptionCreate,
+    db: Session = Depends(get_db),
     subscription_id: int = Path(gt=0),
 ):
-    for index, subscription in enumerate(SUBSCRIPTIONS):
-        if subscription.id == subscription_id:
-            updated = SubscriptionRead(
-                id=subscription_id,
-                **request_subscription.model_dump(),
-            )
-            SUBSCRIPTIONS[index] = updated
-            return updated
 
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Subscription not found.",
-    )
+    subscription = db.get(Subscription, subscription_id)
+
+    if subscription is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found."
+        )
+
+    subscription.name = request_subscription.name
+    subscription.price = request_subscription.price
+    subscription.currency = request_subscription.currency
+    subscription.cycle = request_subscription.cycle
+    subscription.next_payment_date = request_subscription.next_payment_date
+    subscription.category = request_subscription.category
+
+    db.add(subscription)
+    db.commit()
+    db.refresh(subscription)
+
+    return subscription
 
 
 @router.delete("/{subscription_id}", status_code=status.HTTP_204_NO_CONTENT)
