@@ -12,6 +12,7 @@ class SubscriptionCreate(BaseModel):
     cycle: BillingCycle
     next_payment_date: date
     category: Category
+    notes: str | None = None
 
 
 class SubscriptionRead(SubscriptionCreate):

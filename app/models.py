@@ -34,6 +34,7 @@ class Subscription(Base):
             create_constraint=True,
         )
     )
+    notes: Mapped[str | None] = mapped_column(String(500))
 
     __table_args__ = (
         CheckConstraint("length(currency) = 3", name="check_currency_length"),
