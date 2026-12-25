@@ -1,13 +1,15 @@
-# Subscription Controller
+# Subscriptions Controller
 
-REST API do zarządzania subskrypcjami (Netflix, Spotify, siłownia i podobne), zbudowane we FastAPI. Dane są zapisywane w bazie SQLite.
+REST API do zarządzania subskrypcjami (Netflix, Spotify, siłownia i podobne), zbudowane we FastAPI. Dane są przechowywane w PostgreSQL, a schemat bazy jest wersjonowany migracjami Alembica.
 
 ## Funkcje
 
 - Dodawanie, wyświetlanie, edycja i usuwanie subskrypcji (CRUD)
-- Walidacja danych wejściowych: nazwa, cena z maksymalnie dwoma miejscami po przecinku, trzyliterowy kod waluty (np. `PLN`), cykl płatności i kategoria
+- Walidacja danych wejściowych: nazwa, cena z maksymalnie dwoma miejscami po przecinku, trzyliterowy kod waluty (np. `PLN`), cykl płatności, kategoria i opcjonalna notatka
 - Dodatkowa walidacja po stronie bazy (ograniczenia `CHECK` dla waluty, cyklu i kategorii)
-- Trwałe przechowywanie danych: rekordy przetrwają restart serwera
+- Trwałe przechowywanie danych w PostgreSQL (Docker Compose)
+- Migracje schematu bazy (Alembic)
+- Konfiguracja przez zmienne środowiskowe (`.env`)
 - Automatyczna dokumentacja API (Swagger UI)
 - Endpoint `/health` do sprawdzenia stanu aplikacji
 
@@ -15,9 +17,10 @@ REST API do zarządzania subskrypcjami (Netflix, Spotify, siłownia i podobne), 
 
 - Python
 - FastAPI
-- Pydantic v2
+- Pydantic v2 i pydantic-settings
 - SQLAlchemy 2.0
-- SQLite
+- PostgreSQL 19 (Docker)
+- Alembic
 - Uvicorn
 
 ## Struktura projektu
@@ -25,14 +28,23 @@ REST API do zarządzania subskrypcjami (Netflix, Spotify, siłownia i podobne), 
 ```
 app/
 ├── main.py          # aplikacja FastAPI i podpięcie routerów
+├── config.py        # ustawienia wczytywane z .env
 ├── database.py      # silnik, sesje, klasa bazowa, zależność get_db
 ├── models.py        # modele SQLAlchemy (tabele)
 ├── schemas.py       # modele Pydantic (dane wejściowe i odpowiedzi API)
 ├── utils.py         # funkcje pomocnicze
 └── routers/
     └── subscriptions.py
-create_tables.py     # jednorazowy skrypt tworzący tabele
+alembic/             # migracje bazy danych
+alembic.ini
+docker-compose.yml   # PostgreSQL
+.env.example         # wzór konfiguracji
 ```
+
+## Wymagania
+
+- Python 3.12 lub nowszy
+- Docker z Docker Compose
 
 ## Uruchomienie
 
@@ -50,15 +62,47 @@ create_tables.py     # jednorazowy skrypt tworzący tabele
    ```bash
    pip install -r requirements.txt
    ```
-4. Utwórz tabele w bazie (plik `database.db` powstanie w głównym katalogu):
+4. Utwórz plik konfiguracyjny i uzupełnij go własnymi wartościami (użytkownik, hasło i nazwa bazy):
    ```bash
-   python create_tables.py
+   copy .env.example .env
    ```
-5. Uruchom serwer:
+5. Uruchom bazę danych:
+   ```bash
+   docker compose up -d
+   ```
+6. Zastosuj migracje:
+   ```bash
+   alembic upgrade head
+   ```
+7. Uruchom serwer:
    ```bash
    uvicorn app.main:app --reload
    ```
-6. Dokumentacja API jest dostępna pod adresem: http://127.0.0.1:8000/docs
+8. Dokumentacja API jest dostępna pod adresem: http://127.0.0.1:8000/docs
+
+## Konfiguracja
+
+Aplikacja czyta ustawienia z pliku `.env` (nie jest on częścią repozytorium).
+
+| Zmienna       | Opis                          | Domyślnie   |
+|---------------|-------------------------------|-------------|
+| `DB_USER`     | Użytkownik bazy               | brak        |
+| `DB_PASSWORD` | Hasło do bazy                 | brak        |
+| `DB_NAME`     | Nazwa bazy                    | brak        |
+| `DB_HOST`     | Adres bazy                    | `localhost` |
+| `DB_PORT`     | Port bazy na komputerze       | `5433`      |
+
+Port `5433` jest zgodny z mapowaniem w `docker-compose.yml` (kontener nasłuchuje na 5432). Jeśli zmienisz go w pliku Compose, zmień też `DB_PORT`.
+
+## Migracje
+
+```bash
+alembic upgrade head                                  # zastosuj wszystkie migracje
+alembic revision --autogenerate -m "opis zmiany"      # nowa migracja na podstawie modeli
+alembic downgrade -1                                  # cofnij ostatnią migrację
+```
+
+Wygenerowaną migrację zawsze przeczytaj przed uruchomieniem. Uwaga: `docker compose down -v` usuwa wolumen z danymi.
 
 ## Endpointy
 
@@ -82,8 +126,9 @@ create_tables.py     # jednorazowy skrypt tworzący tabele
   "currency": "PLN",
   "cycle": "miesięczny",
   "next_payment_date": "2027-01-15",
-  "category": "rozrywka"
+  "category": "rozrywka",
+  "notes": "Plan rodzinny"
 }
 ```
 
-Dopuszczalne wartości: `cycle` to `miesięczny` lub `roczny`, a `category` to `rozrywka`, `zdrowie`, `oprogramowanie`, `zakupy` lub `edukacja`.
+Dopuszczalne wartości: `cycle` to `miesięczny` lub `roczny`, a `category` to `rozrywka`, `zdrowie`, `oprogramowanie`, `zakupy` lub `edukacja`. Pole `notes` jest opcjonalne.
