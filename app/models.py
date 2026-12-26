@@ -39,3 +39,11 @@ class Subscription(Base):
     __table_args__ = (
         CheckConstraint("length(currency) = 3", name="check_currency_length"),
     )
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), index=True, unique=True)
+    hashed_password: Mapped[str] = mapped_column(String(255))

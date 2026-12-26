@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from .routers import subscriptions
+from .routers import subscriptions, users
 
 app = FastAPI()
 
@@ -11,3 +11,4 @@ def get_app_status():
 
 
 app.include_router(subscriptions.router)
+app.include_router(users.router)

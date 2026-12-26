@@ -1,0 +1,18 @@
+from pwdlib import PasswordHash
+from pwdlib.exceptions import HashVerificationError
+
+password_hash = PasswordHash.recommended()
+
+
+def hash_password(password: str) -> str:
+    hashed_password = password_hash.hash(password)
+    return hashed_password
+
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    try:
+        verification_result = password_hash.verify(plain_password, hashed_password)
+    except HashVerificationError:
+        return False
+
+    return verification_result

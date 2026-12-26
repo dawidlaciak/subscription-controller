@@ -1,9 +1,9 @@
 from datetime import date
 from decimal import Decimal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
+from typing import Annotated
 
 from .models import BillingCycle, Category
-
 
 class SubscriptionCreate(BaseModel):
     name: str = Field(min_length=2, max_length=100)
@@ -18,4 +18,16 @@ class SubscriptionCreate(BaseModel):
 class SubscriptionRead(SubscriptionCreate):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int = Field(gt=0)
+    id: int
+
+
+class UserCreate(BaseModel):
+    email: Annotated[EmailStr, AfterValidator(str.lower)] = Field(max_length=254)
+    password: str = Field(min_length=8, max_length=255)
+
+
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: EmailStr
