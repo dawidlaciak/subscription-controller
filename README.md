@@ -1,12 +1,14 @@
 # Subscriptions Controller
 
-REST API do zarządzania subskrypcjami (Netflix, Spotify, siłownia i podobne), zbudowane we FastAPI. Dane są przechowywane w PostgreSQL, a schemat bazy jest wersjonowany migracjami Alembica.
+REST API do zarządzania subskrypcjami (Netflix, Spotify, siłownia i podobne), zbudowane we FastAPI. Dane są przechowywane w PostgreSQL, a schemat bazy jest wersjonowany migracjami Alembica. API pozwala też rejestrować użytkowników, których hasła są zapisywane wyłącznie w postaci hashy.
 
 ## Funkcje
 
 - Dodawanie, wyświetlanie, edycja i usuwanie subskrypcji (CRUD)
+- Rejestracja użytkowników z walidacją adresu e-mail, normalizacją do małych liter i obsługą duplikatów (409)
+- Bezpieczne przechowywanie haseł: hashowanie algorytmem Argon2, odpowiedzi API nigdy nie zawierają hasła
 - Walidacja danych wejściowych: nazwa, cena z maksymalnie dwoma miejscami po przecinku, trzyliterowy kod waluty (np. `PLN`), cykl płatności, kategoria i opcjonalna notatka
-- Dodatkowa walidacja po stronie bazy (ograniczenia `CHECK` dla waluty, cyklu i kategorii)
+- Dodatkowa walidacja po stronie bazy (ograniczenia `CHECK` dla waluty, cyklu i kategorii, unikalność e-maila)
 - Trwałe przechowywanie danych w PostgreSQL (Docker Compose)
 - Migracje schematu bazy (Alembic)
 - Konfiguracja przez zmienne środowiskowe (`.env`)
@@ -21,6 +23,7 @@ REST API do zarządzania subskrypcjami (Netflix, Spotify, siłownia i podobne), 
 - SQLAlchemy 2.0
 - PostgreSQL 19 (Docker)
 - Alembic
+- pwdlib (Argon2)
 - Uvicorn
 
 ## Struktura projektu
@@ -32,9 +35,11 @@ app/
 ├── database.py      # silnik, sesje, klasa bazowa, zależność get_db
 ├── models.py        # modele SQLAlchemy (tabele)
 ├── schemas.py       # modele Pydantic (dane wejściowe i odpowiedzi API)
+├── security.py      # hashowanie i weryfikacja haseł
 ├── utils.py         # funkcje pomocnicze
 └── routers/
-    └── subscriptions.py
+    ├── subscriptions.py
+    └── users.py
 alembic/             # migracje bazy danych
 alembic.ini
 docker-compose.yml   # PostgreSQL
@@ -56,7 +61,7 @@ docker-compose.yml   # PostgreSQL
 2. Utwórz i aktywuj środowisko wirtualne:
    ```bash
    python -m venv .venv
-   .venv\Scripts\activate
+   .venv\Scripts\activate         # Linux/macOS: source .venv/bin/activate
    ```
 3. Zainstaluj zależności:
    ```bash
@@ -64,7 +69,7 @@ docker-compose.yml   # PostgreSQL
    ```
 4. Utwórz plik konfiguracyjny i uzupełnij go własnymi wartościami (użytkownik, hasło i nazwa bazy):
    ```bash
-   copy .env.example .env
+   copy .env.example .env         # Linux/macOS: cp .env.example .env
    ```
 5. Uruchom bazę danych:
    ```bash
@@ -106,16 +111,35 @@ Wygenerowaną migrację zawsze przeczytaj przed uruchomieniem. Uwaga: `docker co
 
 ## Endpointy
 
-| Metoda | Ścieżka                    | Opis                          | Kody odpowiedzi   |
-|--------|----------------------------|-------------------------------|-------------------|
-| GET    | `/health`                  | Stan aplikacji                | 200               |
-| GET    | `/subscriptions`           | Lista subskrypcji             | 200               |
-| POST   | `/subscriptions`           | Dodanie subskrypcji           | 201, 422          |
-| GET    | `/subscriptions/{id}`      | Pobranie jednej subskrypcji   | 200, 404, 422     |
-| PUT    | `/subscriptions/{id}`      | Aktualizacja subskrypcji      | 200, 404, 422     |
-| DELETE | `/subscriptions/{id}`      | Usunięcie subskrypcji         | 204, 404, 422     |
+| Metoda | Ścieżka                    | Opis                          | Kody odpowiedzi        |
+|--------|----------------------------|-------------------------------|------------------------|
+| GET    | `/health`                  | Stan aplikacji                | 200                    |
+| POST   | `/users`                   | Rejestracja użytkownika       | 201, 409, 422          |
+| GET    | `/subscriptions`           | Lista subskrypcji             | 200                    |
+| POST   | `/subscriptions`           | Dodanie subskrypcji           | 201, 422               |
+| GET    | `/subscriptions/{id}`      | Pobranie jednej subskrypcji   | 200, 404, 422          |
+| PUT    | `/subscriptions/{id}`      | Aktualizacja subskrypcji      | 200, 404, 422          |
+| DELETE | `/subscriptions/{id}`      | Usunięcie subskrypcji         | 204, 404, 422          |
 
-## Przykład
+## Przykłady
+
+Żądanie `POST /users`:
+
+```json
+{
+  "email": "jan@example.com",
+  "password": "mocne-haslo-123"
+}
+```
+
+Odpowiedź (hasło nigdy nie jest zwracane, a adres jest zapisywany małymi literami):
+
+```json
+{
+  "id": 1,
+  "email": "jan@example.com"
+}
+```
 
 Żądanie `POST /subscriptions`:
 
@@ -131,4 +155,4 @@ Wygenerowaną migrację zawsze przeczytaj przed uruchomieniem. Uwaga: `docker co
 }
 ```
 
-Dopuszczalne wartości: `cycle` to `miesięczny` lub `roczny`, a `category` to `rozrywka`, `zdrowie`, `oprogramowanie`, `zakupy` lub `edukacja`. Pole `notes` jest opcjonalne.
+Dopuszczalne wartości: `cycle` to `miesięczny` lub `roczny`, a `category` to `rozrywka`, `zdrowie`, `oprogramowanie`, `zakupy` lub `edukacja`. Pole `notes` jest opcjonalne. Hasło użytkownika musi mieć co najmniej 8 znaków.
