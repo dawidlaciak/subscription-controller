@@ -1,6 +1,6 @@
 from datetime import date
 from decimal import Decimal
-from sqlalchemy import CheckConstraint, Enum, Numeric, String
+from sqlalchemy import CheckConstraint, Enum, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 from typing import Literal, get_args
 
@@ -35,6 +35,9 @@ class Subscription(Base):
         )
     )
     notes: Mapped[str | None] = mapped_column(String(500))
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
 
     __table_args__ = (
         CheckConstraint("length(currency) = 3", name="check_currency_length"),

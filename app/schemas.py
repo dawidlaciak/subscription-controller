@@ -5,6 +5,7 @@ from typing import Annotated
 
 from .models import BillingCycle, Category
 
+
 class SubscriptionCreate(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     price: Decimal = Field(gt=0, decimal_places=2)
@@ -13,6 +14,7 @@ class SubscriptionCreate(BaseModel):
     next_payment_date: date
     category: Category
     notes: str | None = None
+    user_id: int = Field(gt=0)
 
 
 class SubscriptionRead(SubscriptionCreate):
