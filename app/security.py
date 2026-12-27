@@ -1,5 +1,10 @@
+import jwt
+
+from datetime import datetime, timedelta, timezone
 from pwdlib import PasswordHash
 from pwdlib.exceptions import HashVerificationError
+
+from .config import settings
 
 password_hash = PasswordHash.recommended()
 
@@ -16,3 +21,13 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
     return verification_result
+
+
+def create_token(user_id: int):
+    exp = datetime.now(timezone.utc) + timedelta(minutes=settings.VALIDITY_PERIOD)
+    token = jwt.encode(
+        {"sub": str(user_id), "exp": exp},
+        str(settings.SECRET_KEY),
+        algorithm=settings.ALGORITHM,
+    )
+    return token

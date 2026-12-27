@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     DB_PORT: int = 5433
     DB_NAME: str
 
+    ALGORITHM: str = "HS256"
+    SECRET_KEY: SecretStr
+    VALIDITY_PERIOD: int = 15
+
     @property
     def db_url(self) -> str:
         return str(
@@ -28,5 +32,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-
-print(settings.db_url)

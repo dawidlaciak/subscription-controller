@@ -31,3 +31,8 @@ class UserRead(BaseModel):
 
     id: int
     email: EmailStr
+
+
+class UserAuthenticationResponse(BaseModel):
+    access_token: str
+    token_type: str

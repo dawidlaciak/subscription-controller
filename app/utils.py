@@ -13,3 +13,10 @@ def raise_email_already_exists() -> NoReturn:
         status_code=status.HTTP_409_CONFLICT,
         detail="User with provided email already exists.",
     )
+
+
+def raise_incorrect_username_or_password() -> NoReturn:
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Incorrect username or password.",
+    )
