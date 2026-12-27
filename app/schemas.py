@@ -14,7 +14,6 @@ class SubscriptionCreate(BaseModel):
     next_payment_date: date
     category: Category
     notes: str | None = None
-    user_id: int = Field(gt=0)
 
 
 class SubscriptionRead(SubscriptionCreate):
