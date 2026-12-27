@@ -27,7 +27,7 @@ def create_token(user_id: int):
     exp = datetime.now(timezone.utc) + timedelta(minutes=settings.VALIDITY_PERIOD)
     token = jwt.encode(
         {"sub": str(user_id), "exp": exp},
-        str(settings.SECRET_KEY),
+        settings.SECRET_KEY.get_secret_value(),
         algorithm=settings.ALGORITHM,
     )
     return token
