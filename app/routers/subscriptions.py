@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import timedelta
 from fastapi import APIRouter, Depends, Path, status, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,7 +8,8 @@ from ..database import get_db
 from ..dependencies import get_current_user
 from ..models import Subscription, User
 from ..schemas import SubscriptionRead, SubscriptionCreate
-from ..utils import get_current_user_subscription_or_404
+from ..services import refresh_next_payment
+from ..utils import get_current_user_subscription_or_404, today_utc
 
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
 
@@ -43,17 +44,33 @@ def create_subscription(
     new_subscription = Subscription(
         user_id=user.id, **request_subscription.model_dump()
     )
+
+    refresh_next_payment(new_subscription, today_utc())
+
     db.add(new_subscription)
     db.commit()
     db.refresh(new_subscription)
     return new_subscription
 
 
-@router.get("/upcoming", response_model=list[SubscriptionRead], status_code=status.HTTP_200_OK)
-def read_upcoming_subscriptions(db: Session = Depends(get_db), user: User = Depends(get_current_user), days: Annotated[int | None, Query(gt=0, lt=366)] = 7):
-    current_date = date.today()
+@router.get(
+    "/upcoming", response_model=list[SubscriptionRead], status_code=status.HTTP_200_OK
+)
+def read_upcoming_subscriptions(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    days: Annotated[int, Query(gt=0, lt=366)] = 7,
+):
+    current_date = today_utc()
     upcoming_range = current_date + timedelta(days=days)
-    upcoming_subscriptions = db.scalars(select(Subscription).where(Subscription.next_payment_date.between(current_date, upcoming_range), Subscription.user_id == user.id).order_by(Subscription.next_payment_date)).all()
+    upcoming_subscriptions = db.scalars(
+        select(Subscription)
+        .where(
+            Subscription.next_payment_date.between(current_date, upcoming_range),
+            Subscription.user_id == user.id,
+        )
+        .order_by(Subscription.next_payment_date)
+    ).all()
     return upcoming_subscriptions
 
 
@@ -90,6 +107,8 @@ def edit_subscription(
     for field, value in changed_data.items():
         setattr(subscription, field, value)
 
+    refresh_next_payment(subscription, today_utc())
+
     db.commit()
     db.refresh(subscription)
 
@@ -106,5 +125,3 @@ def delete_subscription(
 
     db.delete(subscription)
     db.commit()
-
-

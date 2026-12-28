@@ -1,7 +1,7 @@
 import calendar
 from datetime import date
 
-from .models import BillingCycle
+from .types import BillingCycle
 
 
 def payment_date_for(anchor: date, cycle: BillingCycle, k: int) -> date:
@@ -15,7 +15,7 @@ def payment_date_for(anchor: date, cycle: BillingCycle, k: int) -> date:
     return date(year, month, day)
 
 
-def next_payment_date(anchor: date, cycle: BillingCycle, after: date) -> date:
+def get_next_payment_date(anchor: date, cycle: BillingCycle, after: date) -> date:
     """Zwraca pierwszy termin płatności >= after."""
     k = 0
     while True:
