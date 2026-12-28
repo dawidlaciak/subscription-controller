@@ -15,7 +15,7 @@ class Settings(BaseSettings):
 
     ALGORITHM: str = "HS256"
     SECRET_KEY: SecretStr
-    VALIDITY_PERIOD: int = 15
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
 
     @property
     def db_url(self) -> str:

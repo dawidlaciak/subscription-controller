@@ -107,7 +107,7 @@ Aplikacja czyta ustawienia z pliku `.env` (nie jest on częścią repozytorium).
 | `DB_PORT`                     | Port bazy na komputerze                | `5433`      |
 | `SECRET_KEY`                  | Tajny klucz do podpisywania tokenów    | brak        |
 | `ALGORITHM`                   | Algorytm podpisu tokenu                | `HS256`     |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Czas ważności tokenu w minutach        | [uzupełnij] |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Czas ważności tokenu w minutach        | `15`        |
 
 Port `5433` jest zgodny z mapowaniem w `docker-compose.yml` (kontener nasłuchuje na 5432). Jeśli zmienisz go w pliku Compose, zmień też `DB_PORT`.
 
