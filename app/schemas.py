@@ -16,7 +16,7 @@ class SubscriptionCreate(BaseModel):
     cycle: BillingCycle
     first_payment_date: date
     category: Category
-    notes: str | None = Field(max_length=500)
+    notes: str | None = Field(default=None, max_length=500)
 
 
 class SubscriptionRead(SubscriptionCreate):
