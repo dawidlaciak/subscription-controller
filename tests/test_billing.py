@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.billing import payment_date_for, next_payment_date
+from app.billing import payment_date_for, get_next_payment_date
 
 
 @pytest.mark.parametrize(
@@ -38,5 +38,5 @@ def test_payment_date_for(anchor, cycle, k, expected):
         (date(2028, 2, 29), "roczny", date(2031, 3, 1), date(2032, 2, 29)),
     ],
 )
-def test_next_payment_date(anchor, cycle, after, expected):
-    assert next_payment_date(anchor, cycle, after) == expected
+def test_get_next_payment_date(anchor, cycle, after, expected):
+    assert get_next_payment_date(anchor, cycle, after) == expected
