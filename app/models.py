@@ -2,12 +2,10 @@ from datetime import date
 from decimal import Decimal
 from sqlalchemy import CheckConstraint, Enum, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
-from typing import Literal, get_args
+from typing import get_args
 
 from .database import Base
-
-BillingCycle = Literal["miesięczny", "roczny"]
-Category = Literal["rozrywka", "zdrowie", "oprogramowanie", "zakupy", "edukacja"]
+from .types import BillingCycle, Category
 
 
 class Subscription(Base):
@@ -25,6 +23,7 @@ class Subscription(Base):
             create_constraint=True,
         )
     )
+    first_payment_date: Mapped[date] = mapped_column()
     next_payment_date: Mapped[date] = mapped_column()
     category: Mapped[Category] = mapped_column(
         Enum(
