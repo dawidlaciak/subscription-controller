@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, Path, status
+from datetime import date, timedelta
+from fastapi import APIRouter, Depends, Path, status, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from typing import Annotated
 
 from ..database import get_db
 from ..dependencies import get_current_user
@@ -45,6 +47,14 @@ def create_subscription(
     db.commit()
     db.refresh(new_subscription)
     return new_subscription
+
+
+@router.get("/upcoming", response_model=list[SubscriptionRead], status_code=status.HTTP_200_OK)
+def read_upcoming_subscriptions(db: Session = Depends(get_db), user: User = Depends(get_current_user), days: Annotated[int | None, Query(gt=0, lt=366)] = 7):
+    current_date = date.today()
+    upcoming_range = current_date + timedelta(days=days)
+    upcoming_subscriptions = db.scalars(select(Subscription).where(Subscription.next_payment_date.between(current_date, upcoming_range), Subscription.user_id == user.id).order_by(Subscription.next_payment_date)).all()
+    return upcoming_subscriptions
 
 
 @router.get(
@@ -96,3 +106,5 @@ def delete_subscription(
 
     db.delete(subscription)
     db.commit()
+
+
