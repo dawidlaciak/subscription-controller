@@ -1,3 +1,4 @@
+from datetime import date, datetime, timezone
 from fastapi import HTTPException, status
 from typing import NoReturn
 from sqlalchemy import select
@@ -47,3 +48,7 @@ def get_current_user_subscription_or_404(
         raise_not_found_error("Subscription")
 
     return subscription
+
+
+def today_utc() -> date:
+    return datetime.now(timezone.utc).date()
