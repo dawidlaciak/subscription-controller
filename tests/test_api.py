@@ -5,7 +5,7 @@ EXAMPLE_SUBSCRIPTION = {
     "price": "49.99",
     "currency": "PLN",
     "cycle": "miesięczny",
-    "first_payment_date": "2026-11-30",
+    "first_payment_date": "2027-01-31",
     "category": "rozrywka",
 }
 
@@ -17,6 +17,7 @@ NEW_SUBSCRIPTION = {
     "first_payment_date": "2026-11-30",
     "category": "rozrywka",
 }
+
 
 def test_health(client):
     response = client.get("/health")
@@ -33,8 +34,8 @@ def test_health(client):
         ("put", "/subscriptions/1"),
         ("delete", "/subscriptions/1"),
         ("get", "/subscriptions/upcoming"),
-        ("get", "/users/me")
-    ]
+        ("get", "/users/me"),
+    ],
 )
 def test_subscription_endpoints_require_token(client, method, path):
     response = getattr(client, method)(path)
@@ -46,7 +47,9 @@ def test_user_a_isolated_from_user_b(client, register_and_login):
     user_a = register_and_login("a@user.com")
     user_b = register_and_login("b@user.com")
 
-    subscription_request = client.post("/subscriptions", json=EXAMPLE_SUBSCRIPTION, headers=user_a)
+    subscription_request = client.post(
+        "/subscriptions", json=EXAMPLE_SUBSCRIPTION, headers=user_a
+    )
     assert subscription_request.status_code == 201
 
     subscription_id = subscription_request.json()["id"]
@@ -57,7 +60,9 @@ def test_user_a_isolated_from_user_b(client, register_and_login):
     user_b_request = client.get(f"/subscriptions/{subscription_id}", headers=user_b)
     assert user_b_request.status_code == 404
 
-    user_b_request = client.put(f"/subscriptions/{subscription_id}", json=NEW_SUBSCRIPTION, headers=user_b)
+    user_b_request = client.put(
+        f"/subscriptions/{subscription_id}", json=NEW_SUBSCRIPTION, headers=user_b
+    )
     assert user_b_request.status_code == 404
     assert user_a_request.json()["name"] == EXAMPLE_SUBSCRIPTION["name"]
 
@@ -71,3 +76,35 @@ def test_user_a_isolated_from_user_b(client, register_and_login):
     user_b_request = client.get("/subscriptions", headers=user_b)
     assert user_b_request.status_code == 200
     assert len(user_b_request.json()) == 0
+
+
+def test_post_computes_next_payment_date(client, register_and_login, frozen_today):
+    user = register_and_login("user@example.com")
+    subscription_request = client.post(
+        "/subscriptions", json=EXAMPLE_SUBSCRIPTION, headers=user
+    )
+
+    assert subscription_request.status_code == 201
+    assert subscription_request.json()["next_payment_date"] == "2027-02-28"
+
+
+def test_put_with_changed_cycle_computes_next_payment_date(
+    client, register_and_login, frozen_today
+):
+    user = register_and_login("user@example.com")
+    subscription_request = client.post(
+        "/subscriptions", json=EXAMPLE_SUBSCRIPTION, headers=user
+    )
+
+    assert subscription_request.status_code == 201
+    assert subscription_request.json()["next_payment_date"] == "2027-02-28"
+
+    updated = {**EXAMPLE_SUBSCRIPTION, "cycle": "roczny"}
+
+    subscription_id = subscription_request.json()["id"]
+    subscription_put_request = client.put(
+        f"/subscriptions/{subscription_id}", json=updated, headers=user
+    )
+
+    assert subscription_put_request.status_code == 200
+    assert subscription_put_request.json()["next_payment_date"] == "2028-01-31"
