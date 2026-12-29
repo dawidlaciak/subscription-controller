@@ -1,5 +1,6 @@
 import pytest
 
+from datetime import date
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -30,3 +31,24 @@ def client(db):
     app.dependency_overrides[get_db] = override_get_db
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+@pytest.fixture
+def register_and_login(client):
+    def _register_and_login(email: str, password: str = "testowe-haslo-123") -> dict:
+        created = client.post("/users", json={"email": email, "password": password})
+        assert created.status_code == 201
+
+        logged_in = client.post("/auth/login", data={"username": email, "password": password})
+        assert logged_in.status_code == 200
+
+        token = logged_in.json()["access_token"]
+        return {"Authorization": f"Bearer {token}"}
+
+    return _register_and_login
+
+
+@pytest.fixture
+def frozen_today(monkeypatch):
+    today = date(2027, 2, 15)
+    monkeypatch.setattr(app.routers.subscription.today_utc, lambda: today)
+    return today

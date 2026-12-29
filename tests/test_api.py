@@ -1,0 +1,73 @@
+import pytest
+
+EXAMPLE_SUBSCRIPTION = {
+    "name": "Netflix",
+    "price": "49.99",
+    "currency": "PLN",
+    "cycle": "miesięczny",
+    "first_payment_date": "2026-11-30",
+    "category": "rozrywka",
+}
+
+NEW_SUBSCRIPTION = {
+    "name": "Spotify",
+    "price": "39.99",
+    "currency": "PLN",
+    "cycle": "miesięczny",
+    "first_payment_date": "2026-11-30",
+    "category": "rozrywka",
+}
+
+def test_health(client):
+    response = client.get("/health")
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "method, path",
+    [
+        ("get", "/subscriptions"),
+        ("post", "/subscriptions"),
+        ("get", "/subscriptions/1"),
+        ("put", "/subscriptions/1"),
+        ("delete", "/subscriptions/1"),
+        ("get", "/subscriptions/upcoming"),
+        ("get", "/users/me")
+    ]
+)
+def test_subscription_endpoints_require_token(client, method, path):
+    response = getattr(client, method)(path)
+
+    assert response.status_code == 401
+
+
+def test_user_a_isolated_from_user_b(client, register_and_login):
+    user_a = register_and_login("a@user.com")
+    user_b = register_and_login("b@user.com")
+
+    subscription_request = client.post("/subscriptions", json=EXAMPLE_SUBSCRIPTION, headers=user_a)
+    assert subscription_request.status_code == 201
+
+    subscription_id = subscription_request.json()["id"]
+
+    user_a_request = client.get(f"/subscriptions/{subscription_id}", headers=user_a)
+    assert user_a_request.status_code == 200
+
+    user_b_request = client.get(f"/subscriptions/{subscription_id}", headers=user_b)
+    assert user_b_request.status_code == 404
+
+    user_b_request = client.put(f"/subscriptions/{subscription_id}", json=NEW_SUBSCRIPTION, headers=user_b)
+    assert user_b_request.status_code == 404
+    assert user_a_request.json()["name"] == EXAMPLE_SUBSCRIPTION["name"]
+
+    user_b_request = client.delete(f"/subscriptions/{subscription_id}", headers=user_b)
+    assert user_b_request.status_code == 404
+
+    user_a_request = client.get("/subscriptions", headers=user_a)
+    assert user_a_request.status_code == 200
+    assert len(user_a_request.json()) == 1
+
+    user_b_request = client.get("/subscriptions", headers=user_b)
+    assert user_b_request.status_code == 200
+    assert len(user_b_request.json()) == 0
