@@ -108,3 +108,19 @@ def test_put_with_changed_cycle_computes_next_payment_date(
 
     assert subscription_put_request.status_code == 200
     assert subscription_put_request.json()["next_payment_date"] == "2028-01-31"
+
+
+def test_post_ignores_user_id_from_body(client, register_and_login):
+    user_a = register_and_login("a@user.com")
+    user_b = register_and_login("b@user.com")
+
+    b_id = client.get("/users/me", headers=user_b).json()["id"]
+    new_subscription_request = client.post("/subscriptions", json={**EXAMPLE_SUBSCRIPTION, "user_id": b_id}, headers=user_a)
+
+    assert new_subscription_request.status_code == 201
+
+    a_subscriptions = client.get("/subscriptions", headers=user_a)
+    b_subscriptions = client.get("/subscriptions", headers=user_b)
+
+    assert len(a_subscriptions.json()) == 1
+    assert len(b_subscriptions.json()) == 0
