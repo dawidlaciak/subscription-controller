@@ -163,3 +163,29 @@ def test_upcoming_returns_payments_within_days_sorted(
 
     assert upcoming_names(7) == ["today", "plus3", "plus7"]
     assert upcoming_names(3) == ["today", "plus3"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("/subscriptions/upcoming?days=0"),
+        ("/subscriptions/upcoming?days=-5"),
+        ("/subscriptions/upcoming?days=abc"),
+    ],
+)
+def test_upcoming_with_incorrect_days(client, register_and_login, path):
+    user = register_and_login("user@example.com")
+    assert client.get(path, headers=user).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("currency", "pln"),
+        ("price", "9.999"),
+        ("notes", "a" * 501),
+    ],
+)
+def test_post_subscription_with_incorrect_values(client, register_and_login, field, value):
+    user = register_and_login("user@example.com")
+    assert client.post("/subscriptions", json={**EXAMPLE_SUBSCRIPTION, field: value}, headers=user).status_code == 422
