@@ -1,5 +1,7 @@
 import pytest
 
+from datetime import date
+
 EXAMPLE_SUBSCRIPTION = {
     "name": "Netflix",
     "price": "49.99",
@@ -124,3 +126,40 @@ def test_post_ignores_user_id_from_body(client, register_and_login):
 
     assert len(a_subscriptions.json()) == 1
     assert len(b_subscriptions.json()) == 0
+
+
+def test_upcoming_returns_payments_within_days_sorted(
+    client, register_and_login, frozen_today, monkeypatch
+):
+    user = register_and_login("user@example.com")
+
+    def create(name, first_payment_date):
+        payload = {
+            **EXAMPLE_SUBSCRIPTION,
+            "name": name,
+            "first_payment_date": first_payment_date,
+        }
+        response = client.post("/subscriptions", json=payload, headers=user)
+        assert response.status_code == 201
+
+    monkeypatch.setattr(
+        "app.routers.subscriptions.today_utc", lambda: date(2027, 2, 14)
+    )
+    create("yesterday", "2027-02-14")
+
+    monkeypatch.setattr(
+        "app.routers.subscriptions.today_utc", lambda: frozen_today
+    )
+
+    create("plus7", "2027-02-22")
+    create("plus8", "2027-02-23")
+    create("today", "2027-02-15")
+    create("plus3", "2027-02-18")
+
+    def upcoming_names(days):
+        response = client.get(f"/subscriptions/upcoming?days={days}", headers=user)
+        assert response.status_code == 200
+        return [item["name"] for item in response.json()]
+
+    assert upcoming_names(7) == ["today", "plus3", "plus7"]
+    assert upcoming_names(3) == ["today", "plus3"]
