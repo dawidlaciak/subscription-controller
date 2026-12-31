@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DB_USER: dbuser
-      DB_PASSWORD: Password12#
+      DB_PASSWORD: Password12
       DB_NAME: mydb
       SECRET_KEY: test-only-secret-key-not-used-anywhere-else
     steps:
