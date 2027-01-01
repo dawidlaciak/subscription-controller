@@ -1,5 +1,6 @@
 from pydantic import PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from urllib.parse import quote
 
 
 class Settings(BaseSettings):
@@ -23,7 +24,7 @@ class Settings(BaseSettings):
             PostgresDsn.build(
                 scheme="postgresql+psycopg",
                 username=self.DB_USER,
-                password=self.DB_PASSWORD.get_secret_value(),
+                password=quote(self.DB_PASSWORD.get_secret_value()),
                 host=self.DB_HOST,
                 port=self.DB_PORT,
                 path=self.DB_NAME,
